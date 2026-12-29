@@ -64,6 +64,38 @@ _TABLE_DDL = {
             is_autotargeting boolean
         );
     """,
+    "keyword_bids_history": """
+        CREATE TABLE {ppl}.{staging} (
+            snapshot_date date,
+            keyword_id    bigint,
+            ad_group_id   bigint,
+            campaign_id   bigint,
+            search_bid    numeric(12,2),
+            network_bid   numeric(12,2),
+            bid_100       numeric(12,2),
+            price_100     numeric(12,2),
+            bid_85        numeric(12,2),
+            price_85      numeric(12,2),
+            bid_75        numeric(12,2),
+            price_75      numeric(12,2),
+            bid_65        numeric(12,2),
+            price_65      numeric(12,2),
+            bid_5         numeric(12,2),
+            price_5       numeric(12,2),
+            PRIMARY KEY (snapshot_date, keyword_id)
+        );
+    """,
+    "bid_modifier": """
+        CREATE TABLE {ppl}.{staging} (
+            id             bigint PRIMARY KEY,
+            campaign_id    bigint,
+            ad_group_id    bigint,
+            type           text,
+            level          text,
+            modifier_value integer,
+            raw_params     jsonb
+        );
+    """,
     "ad_performance": """
         CREATE TABLE {ppl}.{staging} (
             date        date,
@@ -129,6 +161,42 @@ _INSERT_SQL = {
         FROM {rdl}.keywords k
         JOIN {ppl}.ad_groups g ON k.ad_group_id = g.id;
     """,
+    "keyword_bids_history": """
+        INSERT INTO {ppl}.{staging}
+            (snapshot_date, keyword_id, ad_group_id, campaign_id,
+             search_bid, network_bid,
+             bid_100, price_100, bid_85, price_85,
+             bid_75, price_75, bid_65, price_65,
+             bid_5, price_5)
+        SELECT h.snapshot_date, h.keyword_id, h.ad_group_id, h.campaign_id,
+               (h.search_bid / 1000000.0)::numeric(12,2)  AS search_bid,
+               (h.network_bid / 1000000.0)::numeric(12,2) AS network_bid,
+               (h.bid_100 / 1000000.0)::numeric(12,2)     AS bid_100,
+               (h.price_100 / 1000000.0)::numeric(12,2)   AS price_100,
+               (h.bid_85 / 1000000.0)::numeric(12,2)      AS bid_85,
+               (h.price_85 / 1000000.0)::numeric(12,2)    AS price_85,
+               (h.bid_75 / 1000000.0)::numeric(12,2)      AS bid_75,
+               (h.price_75 / 1000000.0)::numeric(12,2)    AS price_75,
+               (h.bid_65 / 1000000.0)::numeric(12,2)      AS bid_65,
+               (h.price_65 / 1000000.0)::numeric(12,2)    AS price_65,
+               (h.bid_5 / 1000000.0)::numeric(12,2)       AS bid_5,
+               (h.price_5 / 1000000.0)::numeric(12,2)     AS price_5
+        FROM {rdl}.keyword_bids_history h
+        JOIN {ppl}.keywords k ON h.keyword_id = k.id
+        JOIN {ppl}.ad_groups g ON h.ad_group_id = g.id
+        JOIN {ppl}.campaigns c ON h.campaign_id = c.id;
+    """,
+    "bid_modifier": """
+        INSERT INTO {ppl}.{staging}
+            (id, campaign_id, ad_group_id, type, level, modifier_value, raw_params)
+        SELECT b.id, b.campaign_id, b.ad_group_id,
+               TRIM(b.type) AS type, TRIM(b.level) AS level,
+               b.modifier_value,
+               NULLIF(b.raw_params, '')::jsonb AS raw_params
+        FROM {rdl}.bid_modifier b
+        JOIN {ppl}.campaigns c ON b.campaign_id = c.id
+        LEFT JOIN {ppl}.ad_groups g ON b.ad_group_id = g.id;
+    """,
     #убрать метрики ctr, cpc
     #как показывать выходные дни
     "ad_performance": """
@@ -165,6 +233,8 @@ _LOAD_ORDER = [
     "ad_groups",
     "ads",
     "keywords",
+    "keyword_bids_history",
+    "bid_modifier",
     "ad_performance",
     "queries",
 ]
