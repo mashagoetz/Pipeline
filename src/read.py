@@ -1,17 +1,9 @@
-import re
 import polars as pl
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 from logger import log
+from utils import safe_ident
 
-# паттерн, что название таблицы начинается или с буквы латинской, или с _, а также содержит только эти символы
-_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-
-def _safe_ident(name: str) -> str:
-    """Валидирует и экранирует идентификатор (schema/table)."""
-    if not _IDENT_RE.match(name):
-        raise ValueError(f"Недопустимое имя идентификатора: {name!r}")
-    return f'"{name}"'
 
 class RemoteTableReader:
     """Читает все таблицы из указанной схемы удалённой БД (через SSH-туннель)."""
@@ -42,7 +34,7 @@ class RemoteTableReader:
             log.info(f"Чтение таблицы {self.schema_name}.{table} ...")
             try:
                 query = text(
-                    f"SELECT * FROM {_safe_ident(self.schema_name)}.{_safe_ident(table)}"
+                    f"SELECT * FROM {safe_ident(self.schema_name)}.{safe_ident(table)}"
                 )
                 with self.engine.connect() as conn:
                     df = pl.read_database(

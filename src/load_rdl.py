@@ -1,19 +1,13 @@
-import re
+import json
 import polars as pl
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from logger import log
-
-_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-
-
-def _safe_ident(name: str) -> str:
-    if not _IDENT_RE.match(name):
-        raise ValueError(f"Недопустимое имя идентификатора: {name!r}")
-    return f'"{name}"'
+from utils import safe_ident
+from base_loader import BaseLoader
 
 
-class RdlLoader:
+class RdlLoader(BaseLoader):
     """Загружает сырые данные в локальный RDL (полная перезапись)."""
 
     def __init__(self, engine: Engine, schema_name: str):
@@ -24,7 +18,7 @@ class RdlLoader:
         try:
             with self.engine.begin() as conn:
                 conn.execute(text(
-                    f"CREATE SCHEMA IF NOT EXISTS {_safe_ident(self.schema_name)};"
+                    f"CREATE SCHEMA IF NOT EXISTS {safe_ident(self.schema_name)};"
                 ))
                 for table_name, df in dataframes.items():
                     self._load_table(conn, table_name, df)
@@ -39,14 +33,39 @@ class RdlLoader:
             return
 
         qualified = f"{self.schema_name}.{table_name}"
+        prepared_df = self._prepare_df(df)
 
         try:
-            df.write_database(
+            prepared_df.write_database(
                 table_name=qualified,
                 connection=conn,
                 if_table_exists="replace",
             )
-            log.info(f"RDL: загружено {df.height} строк в {qualified}")
+            log.info(f"RDL: загружено {prepared_df.height} строк в {qualified}")
         except Exception as e:
             log.error(f"RDL: ошибка при загрузке в {qualified}: {e}")
             raise
+
+    @staticmethod
+    def _prepare_df(df: pl.DataFrame) -> pl.DataFrame:
+        """
+        Преобразует столбцы со словарями/структурами/списками в JSON-строки,
+        чтобы psycopg2 мог записать их в PostgreSQL (json/jsonb/text).
+        """
+        if df.is_empty():
+            return df
+
+        for col in df.columns:
+            dtype = df.schema[col]
+            if dtype in (pl.Struct, pl.List, pl.Object):
+                df = df.with_columns(
+                    pl.col(col).map_elements(
+                        lambda x: (
+                            json.dumps(x, ensure_ascii=False, default=str)
+                            if x is not None
+                            else None
+                        ),
+                        return_dtype=pl.String,
+                    ).alias(col)
+                )
+        return df

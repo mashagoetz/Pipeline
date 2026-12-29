@@ -4,33 +4,32 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = BASE_DIR / ".env"
 
-class TargetPostgresConfig(BaseSettings):
+
+class PostgresConfigBase(BaseSettings):
     host: str
     port: int
     user: str
     password: str
     dbname: str
 
+
+class TargetPostgresConfig(PostgresConfigBase):
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
         env_file_encoding="utf-8",
         env_prefix="TARGET_PG_",
-        extra="ignore"
+        extra="ignore",
     )
 
-class RemotePostgresConfig(BaseSettings):
-    host: str
-    port: int
-    user: str
-    password: str
-    dbname: str
 
+class RemotePostgresConfig(PostgresConfigBase):
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
         env_file_encoding="utf-8",
         env_prefix="REMOTE_PG_",
-        extra="ignore"
+        extra="ignore",
     )
+
 
 class TableConfig(BaseSettings):
     rdl_schema: str
@@ -40,5 +39,5 @@ class TableConfig(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
         env_file_encoding="utf-8",
-        extra="ignore"
+        extra="ignore",
     )
