@@ -121,7 +121,7 @@ _TABLE_DDL = {
             PRIMARY KEY (snapshot_date, keyword_id)
         );
     """,
-    "bid_modifier": """
+    "bid_modifiers": """
         CREATE TABLE {ppl}.{staging} (
             id             bigint PRIMARY KEY,
             campaign_id    bigint,
@@ -240,14 +240,14 @@ _INSERT_SQL = {
         JOIN {ppl}.calendar cal ON h.snapshot_date = cal.date
         WHERE cal.is_workday = true;
     """,
-    "bid_modifier": """
+    "bid_modifiers": """
         INSERT INTO {ppl}.{staging}
             (id, campaign_id, ad_group_id, type, level, modifier_value, raw_params)
         SELECT b.id, b.campaign_id, b.ad_group_id,
                TRIM(b.type) AS type, TRIM(b.level) AS level,
                b.modifier_value,
                NULLIF(b.raw_params::text, '')::jsonb AS raw_params
-        FROM {rdl}.bid_modifier b
+        FROM {rdl}.bid_modifiers b
         JOIN {ppl}.campaigns c ON b.campaign_id = c.id
         LEFT JOIN {ppl}.ad_groups g ON b.ad_group_id = g.id;
     """,
@@ -292,7 +292,7 @@ _LOAD_ORDER = [
     "ads",
     "keywords",
     "keyword_bids_history",
-    "bid_modifier",
+    "bid_modifiers",
     "ad_performance",
     "queries",
 ]
